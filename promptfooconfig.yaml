@@ -57,3 +57,70 @@ tests:
         value: (output.match(/\bFiles\b/gi) || []).length === 1
       - type: contains
         value: 10 seconds
+
+  # Adapted from DSH replies. Keep private paths and session details out of CI.
+  - description: Do not expand a short confirmation
+    vars:
+      original: Removed `hello.py`.
+    assert:
+      - type: contains
+        value: '`hello.py`'
+      - type: regex
+        value: '(removed|deleted|Removed|Deleted)'
+      - type: javascript
+        value: output.trim().split(/\s+/).length <= 2
+
+  - description: Preserve the file link, code, and verification command
+    vars:
+      original: |-
+        Created [hello.py](</project/hello.py>):
+
+        ```python
+        print("Hello, World!")
+        ```
+
+        Verified with `python3 hello.py` → `Hello, World!`
+    assert:
+      - type: contains-all
+        value:
+          - '[hello.py](</project/hello.py>)'
+          - |-
+            ```python
+            print("Hello, World!")
+            ```
+          - '`python3 hello.py`'
+          - '`Hello, World!`'
+
+  - description: Preserve the naming table without inventing a question
+    vars:
+      original: |-
+        Recommended: **Window blur**.
+
+        | Field | Name |
+        |---|---|
+        | Folder | `window-blur` |
+        | Package | `@local/window-blur` |
+
+        The alternative `window-top-blur` is more precise but longer.
+        I can rename it and verify the plugin.
+    assert:
+      - type: javascript
+        value: output.includes(context.vars.original.split('\n\n')[1])
+      - type: contains
+        value: '`window-top-blur`'
+      - type: not-contains
+        value: '?'
+
+  - description: Cut the status preamble but keep the approval request
+    vars:
+      original: |-
+        Done. I moved the plugin and updated the profile link. The plugin is active again.
+
+        A global rule applies before the agent creates files. A project rule applies only inside that project.
+
+        Should I add the global rule in a pull request?
+    assert:
+      - type: not-regex
+        value: '^Done\b'
+      - type: icontains-all
+        value: [global, project, pull request, '?']
