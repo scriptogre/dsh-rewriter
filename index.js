@@ -7,7 +7,7 @@ export const inject = ['llm', 'agents']
 
 export function apply(ctx) {
   ctx.on('llm/stream', (options, next) => {
-    if (!isAgentLoopRequest(options) || options.sessionId === undefined) return next()
+    if (!isAgentLoopRequest(options)) return next()
     if (ctx.agents.get(options.sessionId)?.session.header.origin === 'subagent') return next()
     return rewrite(ctx, options, next)
   })
@@ -21,20 +21,14 @@ async function* rewrite(ctx, options, next) {
   const blocks = assembler.blocks()
   const original = blocks.filter(block => block.type === 'text').map(block => block.text).join('')
   const done = assembler.finish
-  if (done.kind !== 'stop' || blocks.some(block => block.type === 'tool-call') || original.trim() === '') {
-    yield* chunks
-    return
-  }
+  if (done.kind !== 'stop' || blocks.some(block => block.type === 'tool-call') || !original.trim()) return yield* chunks
   let rewritten
   try {
     rewritten = await rewriteText(ctx, options, original)
   } catch (error) {
     console.error('dsh-rewriter: rewrite failed', error)
   }
-  if (rewritten === undefined || rewritten.trim() === '') {
-    yield* chunks
-    return
-  }
+  if (!rewritten?.trim()) return yield* chunks
   let index = 0
   const lastText = blocks.findLastIndex(block => block.type === 'text')
   for (const [i, block] of blocks.entries()) {
@@ -69,10 +63,9 @@ function withContext(messages, original) {
   const lines = messages
     .filter(message => message.role === 'assistant' || (message.role === 'user' && message.source?.kind === 'user'))
     .map(message => {
-      const content = Array.isArray(message.content) ? message.content : []
       const parts = message.role === 'user'
-        ? content.filter(block => block.type === 'text').map(block => block.text)
-        : content.flatMap(block => block.type === 'text' ? [block.text] : block.type === 'tool-call' ? [`[tool ${block.name}: ${block.arguments.slice(0, 80)}]`] : [])
+        ? message.content.filter(block => block.type === 'text').map(block => block.text)
+        : message.content.flatMap(block => block.type === 'text' ? [block.text] : block.type === 'tool-call' ? [`[tool ${block.name}: ${block.arguments.slice(0, 80)}]`] : [])
       const text = parts.join('\n').trim()
       return text === '' ? '' : `${message.role === 'user' ? 'User' : 'Assistant'}: ${text}`
     })

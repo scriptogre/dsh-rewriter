@@ -13,4 +13,3 @@ Keep all facts, links, code, tables, and commands.
 - Every part gets a `##` heading. One common word.
 - A list has at most three items. An item has about six words.
 - Cut the commentary around code, tables, and diffs. Keep the code, table, or diff itself.
-- Use one- or two-word headings. Use one- or two-line blocks.

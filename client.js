@@ -68,7 +68,6 @@ window.__ModuleLoader__.load({
           padding: '0 4px',
           color: 'inherit',
           font: 'inherit',
-          fontSize: '12px',
           height: '28px',
           cursor: 'pointer',
         },
