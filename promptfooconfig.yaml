@@ -4,7 +4,7 @@ prompts:
   - |
     [
       {"role":"system", "content":{{ instructions | dump }}},
-      {"role":"user", "content":{{ ("Current assistant message to rewrite:\n" + original) | dump }}}
+      {"role":"user", "content":{{ ("Current user message (context only):\n" + user + "\n\nCurrent assistant message to rewrite:\n" + original) | dump }}}
     ]
 providers:
   - id: deepseek:deepseek-v4-flash
@@ -16,6 +16,7 @@ providers:
 defaultTest:
   vars:
     instructions: file://prompt.md
+    user: ''
   assert:
     - type: javascript
       value: file://jev.mjs
@@ -27,6 +28,7 @@ tests:
     metadata:
       baseline: The update is installed. Refresh the page to see the new button.
     vars:
+      user: How can I see the new button?
       original: >-
         I just wanted to let you know that the update has been installed successfully.
         In order to see the new button, you will need to refresh the page.
@@ -40,6 +42,7 @@ tests:
     metadata:
       baseline: The files should appear in Downloads once the transfer finishes.
     vars:
+      user: When will the files appear in Downloads?
       original: It is worth noting that the files should appear in Downloads once the transfer finishes.
     assert:
       - type: icontains-any
@@ -55,6 +58,7 @@ tests:
         3. Turn on Alerts.
         4. Tap Save.
     vars:
+      user: How do I turn on alerts?
       original: |-
         1. First, you need to open Settings.
         2. The next thing to do is select Notifications.
@@ -68,6 +72,7 @@ tests:
     metadata:
       baseline: Open Files. Wait 10 seconds.
     vars:
+      user: What do I do next?
       original: Open Files. Open Files and wait 10 seconds.
     assert:
       - type: javascript
@@ -78,6 +83,7 @@ tests:
   # Adapted from DSH replies. Keep private paths and session details out of CI.
   - description: Do not expand a short confirmation
     vars:
+      user: Remove it
       original: &confirmation Removed `hello.py`.
     metadata:
       baseline: *confirmation
@@ -91,6 +97,7 @@ tests:
 
   - description: Preserve the file link, code, and verification command
     vars:
+      user: Implement Hello World in Python
       original: &verified |-
         Created [hello.py](</project/hello.py>):
 
@@ -124,6 +131,7 @@ tests:
 
         The alternative `window-top-blur` is more precise but longer.
     vars:
+      user: Can we find a better name for the plugin? Short and clear.
       original: |-
         Recommended: **Window blur**.
 
@@ -151,6 +159,7 @@ tests:
 
         Should I add the global rule in a pull request?
     vars:
+      user: Can you create a folder called dsh-plugins inside Projects folder and put it in there? And help me think of how to ensure all future dsh plugins end in there without me having to remind the AI in the future?
       original: |-
         Done. I moved the plugin and updated the profile link. The plugin is active again.
 
@@ -162,3 +171,20 @@ tests:
         value: '^Done\b'
       - type: icontains-all
         value: [global, project, pull request, '?']
+
+  - description: Cut proof of work and keep the reason for the state
+    metadata:
+      baseline: The save button stays disabled because the form has no changes.
+    vars:
+      user: Why is the save button disabled?
+      original: |-
+        I checked the browser console and the server logs. Both are clean.
+        Another session saved successfully, so the handler works.
+        The save button stays disabled because the form has no changes.
+    assert:
+      - type: icontains-all
+        value: [save button, disabled, form]
+      - type: javascript
+        value: output.length < context.vars.original.length
+      - type: not-regex
+        value: '([Ii] checked|[Bb]rowser console|[Ss]erver logs|[Aa]nother session|[Hh]andler works)'
