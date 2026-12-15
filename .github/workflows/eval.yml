@@ -1,7 +1,7 @@
 name: Rewrite eval
 on:
   push:
-    paths: [prompt.md, promptfooconfig.yaml, .github/workflows/eval.yml]
+    paths: [prompt.md, promptfooconfig.yaml, jev.mjs, .github/workflows/eval.yml]
   workflow_dispatch:
 
 permissions:
@@ -24,20 +24,20 @@ jobs:
       - name: Evaluate rewrites
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
         run: |
-          if [ -z "$DEEPSEEK_API_KEY" ]; then
-            echo '::warning::Validation only. Set DEEPSEEK_API_KEY to run the model.'
-            echo 'Model eval skipped: no DEEPSEEK_API_KEY.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
+          : "${DEEPSEEK_API_KEY:?Missing DeepSeek key}" "${TYPESAFE_API_KEY:?Missing Jev key}"
           npx -y promptfoo@0.128.0 eval -o results.json -o rewrites.html
       - name: Show before and after
         if: always() && hashFiles('results.json') != ''
         run: |
           jq -r '.results.results | sort_by(.testIdx)[] |
-            "### \(if .success then "PASS" else "FAIL" end) · \(.testCase.description)\n\n" +
-            "```text\n\(.vars.original)\n```\n\n" +
-            "```text\n\(.response.output // .error)\n```\n"' results.json >> "$GITHUB_STEP_SUMMARY"
+            ([.gradingResult.componentResults[]? | select(.assertion.metric == "Jev") | .reason][0] // "Not scored") as $jev |
+            "### \(if .success then "PASS" else "FAIL" end) · \(.testCase.description)\n\nJev: \($jev)\n\n" +
+            (if .success then "" else "\(.error)\n\n" end) +
+            "Original\n````text\n\(.vars.original)\n````\n\n" +
+            (if .testCase.metadata.baseline == .response.output then "" else "Baseline\n````text\n\(.testCase.metadata.baseline)\n````\n\n" end) +
+            "Candidate\n````text\n\(.response.output // "No output")\n````\n"' results.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('rewrites.html') != ''
         with:

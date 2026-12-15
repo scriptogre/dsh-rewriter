@@ -16,9 +16,16 @@ providers:
 defaultTest:
   vars:
     instructions: file://prompt.md
+  assert:
+    - type: javascript
+      value: file://jev.mjs
+      metric: Jev
 
+# Baselines: Actions run 49614039185. Update only after reviewing the rewrite.
 tests:
   - description: Cut filler and keep the next action
+    metadata:
+      baseline: The update is installed. Refresh the page to see the new button.
     vars:
       original: >-
         I just wanted to let you know that the update has been installed successfully.
@@ -30,6 +37,8 @@ tests:
         value: [update, refresh, button]
 
   - description: Keep uncertainty
+    metadata:
+      baseline: The files should appear in Downloads once the transfer finishes.
     vars:
       original: It is worth noting that the files should appear in Downloads once the transfer finishes.
     assert:
@@ -39,6 +48,12 @@ tests:
         value: Downloads
 
   - description: Keep steps separate and in order
+    metadata:
+      baseline: |-
+        1. Open Settings.
+        2. Select Notifications.
+        3. Turn on Alerts.
+        4. Tap Save.
     vars:
       original: |-
         1. First, you need to open Settings.
@@ -50,6 +65,8 @@ tests:
         value: '1\..*Settings.*\n+2\..*Notifications.*\n+3\..*Alerts.*\n+4\..*Save'
 
   - description: Remove repetition without losing the wait time
+    metadata:
+      baseline: Open Files. Wait 10 seconds.
     vars:
       original: Open Files. Open Files and wait 10 seconds.
     assert:
@@ -61,7 +78,9 @@ tests:
   # Adapted from DSH replies. Keep private paths and session details out of CI.
   - description: Do not expand a short confirmation
     vars:
-      original: Removed `hello.py`.
+      original: &confirmation Removed `hello.py`.
+    metadata:
+      baseline: *confirmation
     assert:
       - type: contains
         value: '`hello.py`'
@@ -72,7 +91,7 @@ tests:
 
   - description: Preserve the file link, code, and verification command
     vars:
-      original: |-
+      original: &verified |-
         Created [hello.py](</project/hello.py>):
 
         ```python
@@ -80,6 +99,8 @@ tests:
         ```
 
         Verified with `python3 hello.py` → `Hello, World!`
+    metadata:
+      baseline: *verified
     assert:
       - type: contains-all
         value:
@@ -92,6 +113,16 @@ tests:
           - '`Hello, World!`'
 
   - description: Preserve the naming table without inventing a question
+    metadata:
+      baseline: |-
+        Recommended: **Window blur**.
+
+        | Field | Name |
+        |---|---|
+        | Folder | `window-blur` |
+        | Package | `@local/window-blur` |
+
+        The alternative `window-top-blur` is more precise but longer.
     vars:
       original: |-
         Recommended: **Window blur**.
@@ -112,6 +143,13 @@ tests:
         value: '?'
 
   - description: Cut the status preamble but keep the approval request
+    metadata:
+      baseline: |-
+        The plugin is moved, the profile link is updated, and the plugin is active again.
+
+        A global rule applies before the agent creates files. A project rule applies only inside that project.
+
+        Should I add the global rule in a pull request?
     vars:
       original: |-
         Done. I moved the plugin and updated the profile link. The plugin is active again.

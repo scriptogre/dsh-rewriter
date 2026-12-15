@@ -19,18 +19,18 @@ Requires DSH 0.3.0-rc.2.
 ## Evaluate rewrites
 
 Edit [the cases](promptfooconfig.yaml). Promptfoo reads [the default prompt](prompt.md), not your saved DSH settings.
-It uses DeepSeek V4 Flash without conversation history. Each uncached case costs one request.
+DeepSeek V4 Flash rewrites each original without chat history. Only changed outputs go to Jev.
 
-With Node 24.15+ and `DEEPSEEK_API_KEY` in your environment, run:
+Use Node 24.15+ and set `DEEPSEEK_API_KEY` and `TYPESAFE_API_KEY` locally or in Actions secrets.
 
 ```sh
 npx -y promptfoo@0.128.0 eval
 npx -y promptfoo@0.128.0 view
 ```
 
-Run once before editing the prompt and once after. Compare both runs in the viewer.
-Check readability yourself. The assertions catch specific regressions, not every change in meaning.
+Push a prompt, case, [judge](jev.mjs), or workflow change. Open **Actions > Rewrite eval**. Use public examples only.
+Jev compares each candidate with the original and the saved `metadata.baseline` from the last accepted run.
+It checks clarity, meaning, filler, added questions, and certainty. Exact checks still run on every reply.
 
-Push a change to the prompt, cases, or workflow. Open **Actions > Rewrite eval** and select the run.
-The summary shows each original and rewrite. Use public examples only.
-Without the `DEEPSEEK_API_KEY` repository secret, CI only validates the YAML.
+One regression probability of 0.50 triggers review. At 0.80 it signals a likely regression. Both block the run.
+After review, copy only accepted improvements into `metadata.baseline`. Never change the baseline just to clear a failure.
