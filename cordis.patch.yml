@@ -1,0 +1,3 @@
+- insert:
+    - id: rewriter
+      name: '@local/dsh-rewriter'

@@ -1,0 +1,45 @@
+name: Rewrite eval
+on:
+  push:
+    paths: [prompt.md, promptfooconfig.yaml, jev.mjs, .github/workflows/eval.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  promptfoo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PROMPTFOO_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npx -y promptfoo@0.128.0 validate
+      - name: Evaluate rewrites
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+        run: |
+          : "${DEEPSEEK_API_KEY:?Missing DeepSeek key}" "${TYPESAFE_API_KEY:?Missing Jev key}"
+          npx -y promptfoo@0.128.0 eval -o results.json -o rewrites.html
+      - name: Show before and after
+        if: always() && hashFiles('results.json') != ''
+        run: |
+          jq -r '.results.results | sort_by(.testIdx)[] |
+            ([.gradingResult.componentResults[]? | select(.assertion.metric == "Jev") | .reason][0] // "Not scored") as $jev |
+            "### \(if .success then "PASS" else "FAIL" end) · \(.testCase.description)\n\nJev: \($jev)\n\n" +
+            (if .success then "" else "\(.error)\n\n" end) +
+            "Original\n````text\n\(.vars.original)\n````\n\n" +
+            (if .testCase.metadata.baseline == .response.output then "" else "Baseline\n````text\n\(.testCase.metadata.baseline)\n````\n\n" end) +
+            "Candidate\n````text\n\(.response.output // "No output")\n````\n"' results.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('rewrites.html') != ''
+        with:
+          name: rewrites
+          path: rewrites.html

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Response rewriter",
+    "description": "Rewrites assistant responses and adds an original/rewrite toggle."
+  }
+}
