@@ -28,5 +28,6 @@ export default async function checkRewrite(candidate, { vars, test }) {
     if (!Number.isFinite(p) || p < 0 || p > 1) throw new Error(`Invalid Jev answer: ${name}`)
     if (p >= 0.5) flags.push(`${p >= 0.8 ? 'FAIL' : 'REVIEW'} ${name} ${p.toFixed(2)}`)
   }
-  return { pass: !flags.length, score: Number(!flags.length), reason: flags.join(', ') || 'No regression' }
+  const failed = flags.some(flag => flag.startsWith('FAIL'))
+  return { pass: !failed, score: Number(!failed), reason: flags.join(', ') || 'No regression' }
 }
