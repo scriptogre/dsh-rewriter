@@ -11,6 +11,8 @@ providers:
     config:
       temperature: 0
       showThinking: false
+      passthrough:
+        thinking: { type: disabled }
 defaultTest:
   vars:
     instructions: file://prompt.md

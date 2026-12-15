@@ -46,7 +46,9 @@ async function* rewrite(stream, llm, options, prompt) {
   try {
     const result = new BlockAssembler()
     const request = { role: 'user', content: [{ type: 'text', text: buildRequest(messages, original) }] }
-    const response = llm.stream({ provider, model, signal, system: prompt.get(), messages: [request], temperature: 0 })
+    const response = llm.stream({
+      provider, model, signal, system: prompt.get(), messages: [request], temperature: 0, reasoningEffort: 'off',
+    })
     for await (const chunk of response) result.push(chunk)
     if (result.finish.kind === 'stop') text = extractTextContent(result.blocks()).trim()
   } catch (error) {
