@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     const locale = 'dsh-rewriter'
     const actions = 'conversation.chat.assistant-actions'
     const en = {
-      original: 'Show original', rewritten: 'Show rewritten', viewing: 'Original', rewrittenView: 'Rewritten', prompt: 'Rewrite prompt',
+      version: 'Answer version', original: 'Original', rewritten: 'Rewritten', prompt: 'Rewrite prompt',
       loading: 'Loading prompt...', unavailable: 'Prompt settings are unavailable.',
       save: 'Save prompt', saving: 'Saving...', saved: 'Saved.', error: 'Could not save the prompt.',
     }
@@ -39,18 +39,17 @@ window.__ModuleLoader__.load({
         const finish = sources.get(replies.findLast(node => node.messageId === messageId))
         if (!finish) return null
         const showing = originals.has(finish)
-        function toggle() {
-          if (showing) originals.delete(finish)
-          else originals.add(finish)
+        function selectVersion(original) {
+          if (original === showing) return
+          if (original) originals.add(finish)
+          else originals.delete(finish)
           uiConversation.binding(sessionId).rebuild()
         }
-        const icon = showing ? 'dsw-icon-eye-outline-regular' : 'dsw-icon-eye-off-outline-regular'
-        return [h('button', {
-          key: 'toggle', type: 'button', className: 'rewriter-toggle', onClick: toggle, 'aria-pressed': showing,
-          'data-original': showing, 'aria-label': t('original'), 'data-hint': t(showing ? 'rewritten' : 'original'),
-        }, h('svg', { 'data-icon': icon, 'aria-hidden': true }, h('use', { href: `#${icon}` }))),
-        h('span', { key: 'viewing', className: 'rewriter-view', 'data-original': showing, role: 'status' },
-          t(showing ? 'viewing' : 'rewrittenView'))]
+        return h('span', { className: 'rewriter-versions', role: 'group', 'aria-label': t('version') },
+          ['original', 'rewritten'].map(key => h('button', {
+            key, type: 'button', 'aria-pressed': showing === (key === 'original'),
+            onClick: () => selectVersion(key === 'original'),
+          }, t(key))))
       }
 
       const remove = slots.register({ name: actions, id: 'rewriter-toggle', order: 15, locale }, Toggle)
@@ -92,20 +91,14 @@ window.__ModuleLoader__.load({
     function installStyles() {
       const style = document.createElement('style')
       style.textContent = `
-        .rewriter-toggle { position: relative; display: inline-flex; justify-content: center; padding: 6px;
-          width: calc(28px + var(--dsh-content-font-delta, 0px)); height: 100%; box-sizing: border-box;
-          border: 0; border-radius: var(--dsw-radius-sm); cursor: pointer;
-          background: transparent; color: var(--dsw-alias-label-tertiary) }
-        .rewriter-toggle svg { width: 100%; height: 100% }
-        @media (hover: hover) { .rewriter-toggle:hover { background: var(--dsw-alias-interactive-bg-hover);
-          color: var(--dsw-alias-label-secondary) } }
-        .rewriter-toggle[data-original=true] { color: var(--dsw-alias-state-business-primary) }
-        .rewriter-view { color: var(--dsw-alias-label-secondary); font-size: 13px; white-space: nowrap }
-        .rewriter-view[data-original=true] { color: var(--dsw-alias-state-business-primary) }
-        .rewriter-toggle:is(:focus-visible, :hover)::after { content: attr(data-hint); position: absolute;
-          top: calc(100% + 4px); z-index: 100; width: max-content; pointer-events: none; padding: 3px 7px;
-          border-radius: var(--dsw-radius-sm); font-size: 13px; line-height: 20px; background: var(--dsw-alias-tooltip-bg);
-          color: var(--dsw-alias-tooltip-label) }
+        .rewriter-versions { display: inline-flex; padding: 2px; border-radius: 8px;
+          background: var(--dsw-alias-interactive-bg-hover); white-space: nowrap }
+        .rewriter-versions button { border: 0; border-radius: 6px; padding: 2px 7px; cursor: pointer;
+          font: inherit; font-size: 12px; line-height: 20px; background: transparent; color: var(--dsw-alias-label-secondary) }
+        .rewriter-versions button:hover { color: var(--dsw-alias-state-business-primary) }
+        .rewriter-versions button[aria-pressed=true] { background: var(--dsw-alias-button-primary-fill);
+          color: var(--dsw-alias-label-primary-foreground); font-weight: 600; cursor: default }
+        .rewriter-versions button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary) }
         .rewriter-settings { font-size: 13px }
         .rewriter-settings textarea { display: block; width: 100%; resize: vertical; box-sizing: border-box;
           margin: 10px 0; padding: 8px; border: 1px solid var(--dsw-alias-border-l2); background: transparent;

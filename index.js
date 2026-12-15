@@ -64,17 +64,8 @@ async function* rewrite(stream, llm, options, prompt) {
 }
 
 function buildRequest(messages, original) {
-  const lines = [`Current assistant message to rewrite:\n${original}`]
-  for (let i = messages.length - 1; i >= 0 && lines.length < 4; i--) {
-    const { role, source, content } = messages[i]
-    if (role !== 'assistant' && !(role === 'user' && source?.kind === 'user')) continue
-    const parts = []
-    for (const block of content) {
-      if (block.type === 'text') parts.push(block.text)
-      if (block.type === 'tool-call' && role === 'assistant') parts.push(`[tool ${block.name}: ${block.arguments.slice(0, 80)}]`)
-    }
-    const text = parts.join('\n').trim()
-    if (text) lines.unshift(`${role === 'user' ? 'User' : 'Assistant'}: ${text}`)
-  }
-  return lines.join('\n\n')
+  const user = messages.findLast(message => message.role === 'user' && message.source?.kind === 'user')
+  const question = user && extractTextContent(user.content).trim()
+  const context = question ? `Current user message (context only):\n${question}\n\n` : ''
+  return `${context}Current assistant message to rewrite:\n${original}`
 }
