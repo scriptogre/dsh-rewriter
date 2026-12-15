@@ -4,9 +4,8 @@ window.__ModuleLoader__.load({
     const { createElement: h, useState } = require('react')
     const locale = 'dsh-rewriter'
     const actions = 'conversation.chat.assistant-actions'
-    const icon = 'dsw-icon-compare-split-outline-regular'
     const en = {
-      original: 'Show original', rewritten: 'Show rewritten', prompt: 'Rewrite prompt',
+      original: 'Show original', rewritten: 'Show rewritten', viewing: 'Original', rewrittenView: 'Rewritten', prompt: 'Rewrite prompt',
       loading: 'Loading prompt...', unavailable: 'Prompt settings are unavailable.',
       save: 'Save prompt', saving: 'Saving...', saved: 'Saved.', error: 'Could not save the prompt.',
     }
@@ -45,10 +44,13 @@ window.__ModuleLoader__.load({
           else originals.add(finish)
           uiConversation.binding(sessionId).rebuild()
         }
-        return h('button', {
-          type: 'button', className: 'rewriter-toggle', onClick: toggle, 'data-original': showing,
-          'aria-label': t(showing ? 'rewritten' : 'original'),
-        }, h('svg', { 'data-icon': icon, 'aria-hidden': true }, h('use', { href: `#${icon}` })))
+        const icon = showing ? 'dsw-icon-eye-outline-regular' : 'dsw-icon-eye-off-outline-regular'
+        return [h('button', {
+          key: 'toggle', type: 'button', className: 'rewriter-toggle', onClick: toggle, 'aria-pressed': showing,
+          'data-original': showing, 'aria-label': t('original'), 'data-hint': t(showing ? 'rewritten' : 'original'),
+        }, h('svg', { 'data-icon': icon, 'aria-hidden': true }, h('use', { href: `#${icon}` }))),
+        h('span', { key: 'viewing', className: 'rewriter-view', 'data-original': showing, role: 'status' },
+          t(showing ? 'viewing' : 'rewrittenView'))]
       }
 
       const remove = slots.register({ name: actions, id: 'rewriter-toggle', order: 15, locale }, Toggle)
@@ -98,7 +100,9 @@ window.__ModuleLoader__.load({
         @media (hover: hover) { .rewriter-toggle:hover { background: var(--dsw-alias-interactive-bg-hover);
           color: var(--dsw-alias-label-secondary) } }
         .rewriter-toggle[data-original=true] { color: var(--dsw-alias-state-business-primary) }
-        .rewriter-toggle:is(:focus-visible, :hover)::after { content: attr(aria-label); position: absolute;
+        .rewriter-view { color: var(--dsw-alias-label-secondary); font-size: 13px; white-space: nowrap }
+        .rewriter-view[data-original=true] { color: var(--dsw-alias-state-business-primary) }
+        .rewriter-toggle:is(:focus-visible, :hover)::after { content: attr(data-hint); position: absolute;
           top: calc(100% + 4px); z-index: 100; width: max-content; pointer-events: none; padding: 3px 7px;
           border-radius: var(--dsw-radius-sm); font-size: 13px; line-height: 20px; background: var(--dsw-alias-tooltip-bg);
           color: var(--dsw-alias-tooltip-label) }

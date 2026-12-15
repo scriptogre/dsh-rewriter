@@ -10,7 +10,7 @@ DSH rewrites final answers with the current model. The model sees the rewrite on
 
 ## Use
 
-- Select the split icon below a rewritten answer to show the original. Select it again to return.
+- Select the eye control below a rewritten answer to switch between **Rewritten** and **Original**.
 - **Copy** uses the visible version. The TUI shows only the rewrite.
 - Edit the prompt in **Plugins > Response rewriter > Configure**.
 
