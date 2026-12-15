@@ -70,7 +70,7 @@ tests:
 
   - description: Remove repetition without losing the wait time
     metadata:
-      baseline: Open Files. Wait 10 seconds.
+      baseline: Open Files and wait 10 seconds.
     vars:
       user: What do I do next?
       original: Open Files. Open Files and wait 10 seconds.
