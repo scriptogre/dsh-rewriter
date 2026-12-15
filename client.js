@@ -1,196 +1,127 @@
 window.__ModuleLoader__.load({
   id: '@local/dsh-rewriter',
   factory(require) {
-    const React = require('react')
-    const h = React.createElement
-    const states = new Map()
-    const patched = new WeakSet()
-    const listeners = new Set()
-    let version = 0
-    let refresh = () => {}
-
-    const toggleStyle = `
-      .dsh-rewriter-toggle { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; cursor: pointer; }
-      .dsh-rewriter-toggle:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
-      .dsh-rewriter-toggle:focus-visible { outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 2px; }
-    `
-
-    const notify = () => {
-      version += 1
-      for (const listener of listeners) listener()
-    }
-    const subscribe = listener => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    }
-    const useVersion = () => React.useSyncExternalStore(subscribe, () => version)
-
-    function findOriginal(context) {
-      const stream = context.state?.final?.event?.data?.stream
-      const record = stream?.findLast?.(record => record?.type === 'chunk'
-        && record.chunk?.type === 'finish'
-        && typeof record.chunk.dshRewriterOriginal === 'string')
-      return record?.chunk.dshRewriterOriginal
+    const { createElement: h, useState } = require('react')
+    const locale = 'dsh-rewriter'
+    const actions = 'conversation.chat.assistant-actions'
+    const icon = 'dsw-icon-compare-split-outline-regular'
+    const en = {
+      original: 'Show original', rewritten: 'Show rewritten', prompt: 'Rewrite prompt',
+      loading: 'Loading prompt...', unavailable: 'Prompt settings are unavailable.',
+      save: 'Save prompt', saving: 'Saving...', saved: 'Saved.', error: 'Could not save the prompt.',
     }
 
-    function patchDefinition(events, kind, apply) {
-      const definition = events.entries().find(candidate => candidate.kind === kind)
-      if (definition === undefined || patched.has(definition)) return
-      patched.add(definition)
-      const build = definition.buildViewNode
-      definition.buildViewNode = context => {
-        const node = build.call(definition, context)
-        return node === undefined || node === null ? node : apply(node, context)
+    function registerToggle({ slots, uiConversation }) {
+      const { events } = uiConversation
+      const step = events.entries().find(entry => entry.kind === 'assistant-step')
+      if (!step?.buildLocationData) return
+      const build = step.buildLocationData
+      const sources = new WeakMap()
+      const originals = new WeakSet()
+
+      // DSH reads the same step for the reply and the native Copy action.
+      function projectReply(context, ...args) {
+        const data = build.call(step, context, ...args)
+        const reply = data?.value.finalNode
+        if (!reply?.messageId) return data
+        const stream = context.state?.final?.event.data.stream
+          ?? context.matches.findLast(match => match.event.type === 'assistant/message')?.event.data.stream
+        const finish = stream?.findLast(record => record.chunk?.type === 'finish')?.chunk
+        if (typeof finish?.dshRewriterOriginal !== 'string') return data
+        sources.set(reply, finish)
+        if (!originals.has(finish)) return data
+        const blocks = data.value.blocks.map(block => block.kind === 'text'
+          ? { ...block, text: finish.dshRewriterOriginal } : block)
+        return { ...data, value: { ...data.value, blocks } }
+      }
+
+      function Toggle({ messageId, sessionId, useChat, t }) {
+        const replies = useChat(chat => chat.legacy.nodes)
+        const finish = sources.get(replies.findLast(node => node.messageId === messageId))
+        if (!finish) return null
+        const showing = originals.has(finish)
+        function toggle() {
+          if (showing) originals.delete(finish)
+          else originals.add(finish)
+          uiConversation.binding(sessionId).rebuild()
+        }
+        return h('button', {
+          type: 'button', className: 'rewriter-toggle', onClick: toggle, 'data-original': showing,
+          'aria-label': t(showing ? 'rewritten' : 'original'),
+        }, h('svg', { 'data-icon': icon, 'aria-hidden': true }, h('use', { href: `#${icon}` })))
+      }
+
+      const remove = slots.register({ name: actions, id: 'rewriter-toggle', order: 15, locale }, Toggle)
+      step.buildLocationData = projectReply
+      events.refresh()
+      return () => {
+        remove()
+        if (step.buildLocationData === projectReply) step.buildLocationData = build
+        events.refresh()
       }
     }
 
-    function patch(events) {
-      patchDefinition(events, 'assistant-step', (node, context) => {
-        const messageId = node.data?.finalNode?.messageId
-        const original = findOriginal(context)
-        if (messageId === undefined || original === undefined) return node
-        let state = states.get(messageId)
-        if (state === undefined) {
-          state = { original, showing: false }
-          states.set(messageId, state)
-          notify()
-        }
-        if (!state.showing) return node
-        const blocks = node.data.blocks.map(block => block.kind === 'text' ? { ...block, text: original } : block)
-        return { ...node, data: { ...node.data, blocks } }
-      })
-      patchDefinition(events, 'turn-tail', node => {
-        const closing = node.data?.closing
-        const state = states.get(closing?.finalNode?.messageId)
-        if (state === undefined || closing === undefined || !state.showing) return node
-        const blocks = closing.blocks.map(block => block.kind === 'text' ? { ...block, text: state.original } : block)
-        return { ...node, data: { ...node.data, closing: { ...closing, blocks } } }
-      })
-    }
-
-    function ToggleAction({ messageId }) {
-      useVersion()
-      const state = states.get(messageId)
-      if (state === undefined) return null
-      const label = state.showing ? 'Show rewritten' : 'Show original'
-      return h(React.Fragment, null,
-        h('style', null, toggleStyle),
+    function PromptSettings({ view, form, t }) {
+      const [draft, setDraft] = useState(null)
+      const [status, setStatus] = useState(null)
+      if (view === 'summary') return t('prompt')
+      const state = form?.state
+      if (state?.status !== 'ready') return h('p', { role: 'status' }, t(state?.status ?? 'unavailable'))
+      const value = draft ?? state.value.prompt
+      const readOnly = !state.writable || status === 'saving'
+      async function save() {
+        setStatus('saving')
+        const op = { op: 'set', path: ['prompt'], value }
+        const saved = await form.mutate([op], state.revision).catch(() => false)
+        if (saved) setDraft(null)
+        setStatus(saved ? 'saved' : 'error')
+      }
+      return h('div', { className: 'rewriter-settings' },
+        h('label', null, t('prompt'), h('textarea', {
+          rows: 16, value, readOnly,
+          onChange(event) { setDraft(event.target.value); setStatus(null) },
+        })),
         h('button', {
-          type: 'button',
-          title: label,
-          'aria-label': label,
-          className: 'dsh-rewriter-toggle',
-          onClick: () => {
-            state.showing = !state.showing
-            notify()
-            refresh()
-          },
-        },
-        h('svg', { width: 14, height: 14, 'data-icon': 'dsw-icon-compare-split-outline-regular', 'aria-hidden': true },
-          h('use', { href: '#dsw-icon-compare-split-outline-regular' })),
-        label))
+          type: 'button', disabled: readOnly || !value.trim() || value === state.value.prompt, onClick: save,
+        }, t(status === 'saving' ? 'saving' : 'save')),
+        status && status !== 'saving' && h('span', { role: status === 'error' ? 'alert' : 'status' }, t(status)))
     }
 
-    function PromptSettings({ view, form }) {
-      const [draft, setDraft] = React.useState('')
-      const [saving, setSaving] = React.useState(false)
-      const [message, setMessage] = React.useState(null)
-      React.useEffect(() => {
-        if (form?.state.status === 'ready') setDraft(String(form.state.value?.prompt ?? ''))
-      }, [form?.state.status, form?.state.value?.prompt])
-      if (view === 'summary') return 'Edit the rewrite prompt.'
-      if (view !== 'page') return null
-      if (form === undefined || form.state.status !== 'ready') {
-        return h('p', { role: 'status', style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } },
-          form?.state.status === 'loading' ? 'Loading the prompt...' : 'Prompt settings are unavailable.')
-      }
-      const current = String(form.state.value?.prompt ?? '')
-      const saveDisabled = saving || draft.trim() === '' || draft === current || form.state.writable === false
-      const save = async () => {
-        setSaving(true)
-        setMessage(null)
-        try {
-          const accepted = await form.mutate([{ op: 'set', path: ['prompt'], value: draft }], form.state.revision)
-          setMessage(accepted ? { error: false, text: 'Saved.' } : { error: true, text: 'The change was not accepted.' })
-        } catch {
-          setMessage({ error: true, text: 'The prompt could not be saved.' })
-        } finally {
-          setSaving(false)
-        }
-      }
-      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-        h('label', { htmlFor: 'dsh-rewriter-prompt', style: { fontSize: '13px', fontWeight: 500 } }, 'Rewrite prompt'),
-        h('p', { style: { margin: 0, fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)' } },
-          'Used as the system prompt for each final-answer rewrite.'),
-        h('textarea', {
-          id: 'dsh-rewriter-prompt',
-          value: draft,
-          rows: 12,
-          disabled: saving || form.state.writable === false,
-          onChange: event => {
-            setDraft(event.target.value)
-            setMessage(null)
-          },
-          style: {
-            width: '100%',
-            boxSizing: 'border-box',
-            resize: 'vertical',
-            border: '0.5px solid var(--dsw-alias-border-l2)',
-            borderRadius: 'var(--dsw-radius-md)',
-            background: 'transparent',
-            color: 'inherit',
-            font: 'inherit',
-            padding: '8px',
-          },
-        }),
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
-          h('button', {
-            type: 'button',
-            disabled: saveDisabled,
-            onClick: save,
-            style: {
-              height: '32px',
-              padding: '0 12px',
-              border: 0,
-              borderRadius: 'var(--dsw-radius-md)',
-              background: 'var(--dsw-alias-button-primary-fill)',
-              color: 'var(--dsw-alias-label-primary-foreground)',
-              font: 'inherit',
-              cursor: saveDisabled ? 'default' : 'pointer',
-              opacity: saveDisabled ? 0.5 : 1,
-            },
-          }, saving ? 'Saving...' : 'Save prompt'),
-          message === null ? null : h('span', {
-            role: message.error ? 'alert' : 'status',
-            style: { fontSize: '12px', color: message.error ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' },
-          }, message.text)))
+    function installStyles() {
+      const style = document.createElement('style')
+      style.textContent = `
+        .rewriter-toggle { position: relative; display: inline-flex; justify-content: center; padding: 6px;
+          width: calc(28px + var(--dsh-content-font-delta, 0px)); height: 100%; box-sizing: border-box;
+          border: 0; border-radius: var(--dsw-radius-sm); cursor: pointer;
+          background: transparent; color: var(--dsw-alias-label-tertiary) }
+        .rewriter-toggle svg { width: 100%; height: 100% }
+        @media (hover: hover) { .rewriter-toggle:hover { background: var(--dsw-alias-interactive-bg-hover);
+          color: var(--dsw-alias-label-secondary) } }
+        .rewriter-toggle[data-original=true] { color: var(--dsw-alias-state-business-primary) }
+        .rewriter-toggle:is(:focus-visible, :hover)::after { content: attr(aria-label); position: absolute;
+          top: calc(100% + 4px); z-index: 100; width: max-content; pointer-events: none; padding: 3px 7px;
+          border-radius: var(--dsw-radius-sm); font-size: 13px; line-height: 20px; background: var(--dsw-alias-tooltip-bg);
+          color: var(--dsw-alias-tooltip-label) }
+        .rewriter-settings { font-size: 13px }
+        .rewriter-settings textarea { display: block; width: 100%; resize: vertical; box-sizing: border-box;
+          margin: 10px 0; padding: 8px; border: 1px solid var(--dsw-alias-border-l2); background: transparent;
+          color: inherit; font: inherit; line-height: 1.5; border-radius: var(--dsw-radius-md) }
+        .rewriter-settings button { margin-right: 10px; padding: 8px 12px; border: 0; border-radius: var(--dsw-radius-md);
+          background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); cursor: pointer }
+        .rewriter-settings button:disabled { opacity: .5; cursor: default }
+        .rewriter-settings [role=alert] { color: var(--dsw-alias-state-error-primary) }`
+      document.head.append(style)
+      return () => style.remove()
     }
 
     return {
-      inject: ['slots', 'uiConversation'],
+      inject: ['slots', 'uiConversation', 'locale'],
       apply(ctx) {
-        const events = ctx.uiConversation.events
-        const activate = () => patch(events)
-        activate()
-        ctx.effect(() => events.subscribe(activate))
-        refresh = () => {
-          const dispose = events.register({
-            kind: 'dsh-rewriter-refresh',
-            target: 'chat',
-            match: () => null,
-            buildViewNode: () => null,
-          })
-          dispose()
-        }
-        refresh()
-        ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
-          name: 'conversation.chat.assistant-actions',
-          id: 'rewriter-toggle',
-          order: 15,
-        }, ToggleAction))
+        ctx.effect(installStyles)
+        ctx.effect(() => ctx.locale.register(locale, { en }))
+        ctx.slots.inject(actions, () => registerToggle(ctx))
         ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
-          name: 'plugins.row.config',
-          key: '@local/dsh-rewriter#rewriter',
+          name: 'plugins.row.config', key: '@local/dsh-rewriter#rewriter', locale,
         }, PromptSettings))
       },
     }
