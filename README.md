@@ -19,7 +19,7 @@ Requires DSH 0.3.0-rc.2.
 ## Evaluate rewrites
 
 Edit [the cases](promptfooconfig.yaml). Promptfoo reads [the default prompt](prompt.md), not your saved DSH settings.
-DeepSeek V4 Flash rewrites each original without chat history. Only changed outputs go to Jev.
+DeepSeek V4 Flash rewrites each answer with the current user message, as the plugin does. Only changed outputs go to Jev.
 
 Use Node 24.15+ and set `DEEPSEEK_API_KEY` and `TYPESAFE_API_KEY` locally or in Actions secrets.
 
