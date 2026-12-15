@@ -51,7 +51,7 @@ async function* rewrite(ctx, options, next) {
 }
 
 async function rewriteText(ctx, options, original) {
-  const assembler = new BlockAssembler()
+  let text = ''
   for await (const chunk of ctx.llm.stream({
     provider: options.provider,
     model: options.model,
@@ -59,32 +59,25 @@ async function rewriteText(ctx, options, original) {
     messages: [{ role: 'user', content: [{ type: 'text', text: withContext(options.messages, original) }] }],
     temperature: 0,
     signal: options.signal,
-  })) assembler.push(chunk)
-  return assembler.finish.kind === 'stop'
-    ? assembler.blocks().filter(block => block.type === 'text').map(block => block.text).join('').trim()
-    : ''
+  })) {
+    if (chunk.type === 'text-delta') text += chunk.text
+  }
+  return text.trim()
 }
 
 function withContext(messages, original) {
   const lines = messages
-    .filter(message => (message.role === 'user' && message.source?.kind === 'user') || message.role === 'assistant')
-    .map(renderMessage)
+    .filter(message => message.role === 'assistant' || (message.role === 'user' && message.source?.kind === 'user'))
+    .map(message => {
+      const content = Array.isArray(message.content) ? message.content : []
+      const parts = message.role === 'user'
+        ? content.filter(block => block.type === 'text').map(block => block.text)
+        : content.flatMap(block => block.type === 'text' ? [block.text] : block.type === 'tool-call' ? [`[tool ${block.name}: ${block.arguments.slice(0, 80)}]`] : [])
+      const text = parts.join('\n').trim()
+      return text === '' ? '' : `${message.role === 'user' ? 'User' : 'Assistant'}: ${text}`
+    })
     .filter(Boolean)
     .slice(-3)
   lines.push(`Current assistant message to rewrite:\n${original}`)
   return lines.join('\n\n')
-}
-
-function renderMessage(message) {
-  const content = Array.isArray(message.content) ? message.content : []
-  if (message.role === 'user') {
-    const text = content.filter(block => block.type === 'text').map(block => block.text).join('')
-    return text.trim() === '' ? '' : `User: ${text}`
-  }
-  const parts = []
-  for (const block of content) {
-    if (block.type === 'text') parts.push(block.text)
-    if (block.type === 'tool-call') parts.push(`[tool ${block.name}: ${block.arguments.slice(0, 80)}]`)
-  }
-  return parts.length === 0 ? '' : `Assistant: ${parts.join('\n')}`
 }
