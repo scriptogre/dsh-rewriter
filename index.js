@@ -1,19 +1,28 @@
 import { readFileSync } from 'node:fs'
 import { BlockAssembler, isAgentLoopRequest } from '@deepseek-ai/dsh-llm'
+import z from '@deepseek-ai/schemastery'
 
-const prompt = readFileSync(new URL('./prompt.md', import.meta.url), 'utf8')
+const defaultPrompt = readFileSync(new URL('./prompt.md', import.meta.url), 'utf8')
+
+export const Config = z.object({
+  prompt: z.string().default(defaultPrompt).volatile(),
+})
 
 export const inject = ['llm', 'agents']
 
-export function apply(ctx) {
+export function apply(ctx, config) {
+  ctx.inject(['settings'], child => {
+    child.effect(() => child.settings.configure({ auto: false }, ctx.fiber))
+  })
+  const prompt = config.prompt
   ctx.on('llm/stream', (options, next) => {
     if (!isAgentLoopRequest(options)) return next()
     if (ctx.agents.get(options.sessionId)?.session.header.origin === 'subagent') return next()
-    return rewrite(ctx, options, next)
+    return rewrite(ctx, options, next, prompt)
   })
 }
 
-async function* rewrite(ctx, options, next) {
+async function* rewrite(ctx, options, next, prompt) {
   const chunks = []
   for await (const chunk of next()) chunks.push(chunk)
   const assembler = new BlockAssembler()
@@ -24,7 +33,7 @@ async function* rewrite(ctx, options, next) {
   if (done.kind !== 'stop' || blocks.some(block => block.type === 'tool-call') || !original.trim()) return yield* chunks
   let rewritten
   try {
-    rewritten = await rewriteText(ctx, options, original)
+    rewritten = await rewriteText(ctx, options, original, prompt)
   } catch (error) {
     console.error('dsh-rewriter: rewrite failed', error)
   }
@@ -44,12 +53,12 @@ async function* rewrite(ctx, options, next) {
   yield { ...finish, dshRewriterOriginal: original }
 }
 
-async function rewriteText(ctx, options, original) {
+async function rewriteText(ctx, options, original, prompt) {
   let text = ''
   for await (const chunk of ctx.llm.stream({
     provider: options.provider,
     model: options.model,
-    system: prompt,
+    system: prompt.get(),
     messages: [{ role: 'user', content: [{ type: 'text', text: withContext(options.messages, original) }] }],
     temperature: 0,
     signal: options.signal,

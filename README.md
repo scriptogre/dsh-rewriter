@@ -11,8 +11,9 @@ No more **unfiltered responses**.
 5. Refresh the Web UI.
 
 ### **Notes:**
-- The button appears in the assistant action row after a rewritten final answer.
-- The native Copy button copies the rewritten text.
+- The compare button appears in the assistant action row after a rewritten final answer.
+- The native Copy button copies the version shown.
+- The rewrite prompt is editable in **Plugins**, on the plugin row.
 - The rewriter uses the current model.
 - The TUI shows the rewritten answer without the toggle.
 - The original stays in the assistant message stream. The model sees the rewrite.
