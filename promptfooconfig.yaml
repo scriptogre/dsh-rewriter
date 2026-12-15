@@ -129,7 +129,7 @@ tests:
         | Folder | `window-blur` |
         | Package | `@local/window-blur` |
 
-        The alternative `window-top-blur` is more precise but longer.
+        `window-top-blur` is more precise but longer.
     vars:
       user: Can we find a better name for the plugin? Short and clear.
       original: |-
@@ -140,7 +140,7 @@ tests:
         | Folder | `window-blur` |
         | Package | `@local/window-blur` |
 
-        The alternative `window-top-blur` is more precise but longer.
+        `window-top-blur` is more precise but longer.
         I can rename it and verify the plugin.
     assert:
       - type: javascript
