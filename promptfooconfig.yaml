@@ -10,21 +10,26 @@ providers:
   - id: deepseek:deepseek-v4-flash
     config:
       temperature: 0
+      showThinking: false
 defaultTest:
   vars:
     instructions: file://prompt.md
 
 tests:
-  - description: Leave clear answers alone
+  - description: Cut filler and keep the next action
     vars:
-      original: Hover or focus shows the action.
+      original: >-
+        I just wanted to let you know that the update has been installed successfully.
+        In order to see the new button, you will need to refresh the page.
     assert:
-      - type: equals
-        value: Hover or focus shows the action.
+      - type: javascript
+        value: output.length < context.vars.original.length
+      - type: icontains-all
+        value: [update, refresh, button]
 
   - description: Keep uncertainty
     vars:
-      original: The files should appear in Downloads.
+      original: It is worth noting that the files should appear in Downloads once the transfer finishes.
     assert:
       - type: icontains-any
         value: [should, likely, probably, may, might, expect]
@@ -34,10 +39,10 @@ tests:
   - description: Keep steps separate and in order
     vars:
       original: |-
-        1. Open Settings.
-        2. Select Notifications.
-        3. Turn on Alerts.
-        4. Tap Save.
+        1. First, you need to open Settings.
+        2. The next thing to do is select Notifications.
+        3. At this point, turn on Alerts.
+        4. Finally, make sure to tap Save.
     assert:
       - type: regex
         value: '1\..*Settings.*\n+2\..*Notifications.*\n+3\..*Alerts.*\n+4\..*Save'

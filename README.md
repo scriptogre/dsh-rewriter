@@ -31,5 +31,6 @@ npx -y promptfoo@0.128.0 view
 Run once before editing the prompt and once after. Compare both runs in the viewer.
 Check readability yourself. The assertions catch specific regressions, not every change in meaning.
 
-Pull requests and pushes to `main` validate the YAML. Add `DEEPSEEK_API_KEY` under **Settings > Secrets and variables > Actions**
-to run the model and download **rewrites** from the Actions run. Use public examples only.
+Push a change to the prompt, cases, or workflow. Open **Actions > Rewrite eval** and select the run.
+The summary shows each original and rewrite. Use public examples only.
+Without the `DEEPSEEK_API_KEY` repository secret, CI only validates the YAML.

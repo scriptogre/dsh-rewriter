@@ -1,8 +1,7 @@
 name: Rewrite eval
 on:
-  pull_request:
   push:
-    branches: [main]
+    paths: [prompt.md, promptfooconfig.yaml, .github/workflows/eval.yml]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +30,14 @@ jobs:
             echo 'Model eval skipped: no DEEPSEEK_API_KEY.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          npx -y promptfoo@0.128.0 eval -o rewrites.html
+          npx -y promptfoo@0.128.0 eval -o results.json -o rewrites.html
+      - name: Show before and after
+        if: always() && hashFiles('results.json') != ''
+        run: |
+          jq -r '.results.results | sort_by(.testIdx)[] |
+            "### \(if .success then "PASS" else "FAIL" end) · \(.testCase.description)\n\n" +
+            "```text\n\(.vars.original)\n```\n\n" +
+            "```text\n\(.response.output // .error)\n```\n"' results.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('rewrites.html') != ''
         with:
