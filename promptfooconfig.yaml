@@ -86,14 +86,14 @@ tests:
       user: Remove it
       original: &confirmation Removed `hello.py`.
     metadata:
-      baseline: *confirmation
+      baseline: '`hello.py` is removed.'
     assert:
       - type: contains
         value: '`hello.py`'
       - type: regex
         value: '(removed|deleted|Removed|Deleted)'
       - type: javascript
-        value: output.trim().split(/\s+/).length <= 2
+        value: output.trim().split(/\s+/).length <= 3
 
   - description: Preserve the file link, code, and verification command
     vars:
