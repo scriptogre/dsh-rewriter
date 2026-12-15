@@ -1,0 +1,39 @@
+name: Rewrite eval
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  promptfoo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PROMPTFOO_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npx -y promptfoo@0.128.0 validate
+      - name: Evaluate rewrites
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -z "$DEEPSEEK_API_KEY" ]; then
+            echo '::warning::Validation only. Set DEEPSEEK_API_KEY to run the model.'
+            echo 'Model eval skipped: no DEEPSEEK_API_KEY.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx -y promptfoo@0.128.0 eval -o rewrites.html
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('rewrites.html') != ''
+        with:
+          name: rewrites
+          path: rewrites.html

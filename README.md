@@ -15,3 +15,21 @@ DSH rewrites final answers with the current model. The model sees the rewrite on
 - Edit the prompt in **Plugins > Response rewriter > Configure**.
 
 Requires DSH 0.3.0-rc.2.
+
+## Evaluate rewrites
+
+Edit [the cases](promptfooconfig.yaml). Promptfoo reads [the default prompt](prompt.md), not your saved DSH settings.
+It uses DeepSeek V4 Flash without conversation history. Each uncached case costs one request.
+
+With Node 24.15+ and `DEEPSEEK_API_KEY` in your environment, run:
+
+```sh
+npx -y promptfoo@0.128.0 eval
+npx -y promptfoo@0.128.0 view
+```
+
+Run once before editing the prompt and once after. Compare both runs in the viewer.
+Check readability yourself. The assertions catch specific regressions, not every change in meaning.
+
+Pull requests and pushes to `main` validate the YAML. Add `DEEPSEEK_API_KEY` under **Settings > Secrets and variables > Actions**
+to run the model and download **rewrites** from the Actions run. Use public examples only.

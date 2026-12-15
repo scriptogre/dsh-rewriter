@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: Response rewriter
+prompts:
+  - |
+    [
+      {"role":"system", "content":{{ instructions | dump }}},
+      {"role":"user", "content":{{ ("Current assistant message to rewrite:\n" + original) | dump }}}
+    ]
+providers:
+  - id: deepseek:deepseek-v4-flash
+    config:
+      temperature: 0
+defaultTest:
+  vars:
+    instructions: file://prompt.md
+
+tests:
+  - description: Leave clear answers alone
+    vars:
+      original: Hover or focus shows the action.
+    assert:
+      - type: equals
+        value: Hover or focus shows the action.
+
+  - description: Keep uncertainty
+    vars:
+      original: The files should appear in Downloads.
+    assert:
+      - type: icontains-any
+        value: [should, likely, probably, may, might, expect]
+      - type: contains
+        value: Downloads
+
+  - description: Keep steps separate and in order
+    vars:
+      original: |-
+        1. Open Settings.
+        2. Select Notifications.
+        3. Turn on Alerts.
+        4. Tap Save.
+    assert:
+      - type: regex
+        value: '1\..*Settings.*\n+2\..*Notifications.*\n+3\..*Alerts.*\n+4\..*Save'
+
+  - description: Remove repetition without losing the wait time
+    vars:
+      original: Open Files. Open Files and wait 10 seconds.
+    assert:
+      - type: javascript
+        value: (output.match(/\bFiles\b/gi) || []).length === 1
+      - type: contains
+        value: 10 seconds
