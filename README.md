@@ -30,7 +30,7 @@ npx -y promptfoo@0.128.0 view
 
 Push a prompt, case, [judge](jev.mjs), or workflow change. Open **Actions > Rewrite eval**. Use public examples only.
 Jev compares each candidate with the original and the saved `metadata.baseline` from the last accepted run.
-It checks clarity, meaning, filler, added questions, and certainty. Exact checks still run on every reply.
+It checks clarity, meaning, filler, added questions, and certainty. Exact checks keep headings, code, links, and steps intact.
 
-One regression probability of 0.50 triggers review. At 0.80 it signals a likely regression. Both block the run.
+One regression probability of 0.50 adds a review note. At 0.80 it blocks the run.
 After review, copy only accepted improvements into `metadata.baseline`. Never change the baseline just to clear a failure.

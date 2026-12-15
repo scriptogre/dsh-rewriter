@@ -13,5 +13,5 @@ Remove logs, internal checks, and side observations. Keep the result, the next a
 Example: “I checked the logs. Another session works. The save button stays disabled because the form has no changes.” becomes “The save button stays disabled because the form has no changes.”
 
 Preserve facts, conditions, and uncertainty. Keep each caveat beside the claim it limits.
-Preserve the visual structure. Keep numbered steps separate and in order.
+Preserve the visual structure. Keep every original heading and its level. Never delete or rename a heading. Keep numbered steps separate and in order.
 Keep exact names, menu paths, links, code, commands, and tables intact.

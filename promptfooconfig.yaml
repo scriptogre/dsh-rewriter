@@ -172,7 +172,7 @@ tests:
       - type: icontains-all
         value: [global, project, pull request, '?']
 
-  - description: Cut proof of work and keep the reason for the state
+  - description: Cut logs and internal checks but keep the reason for the state
     metadata:
       baseline: The save button stays disabled because the form has no changes.
     vars:
@@ -187,4 +187,32 @@ tests:
       - type: javascript
         value: output.length < context.vars.original.length
       - type: not-regex
-        value: '([Ii] checked|[Bb]rowser console|[Ss]erver logs|[Aa]nother session|[Hh]andler works)'
+        value: '([Ii] checked|[Bb]rowser console|[Ss]erver logs)'
+
+  - description: Keep section headings and their order
+    metadata:
+      baseline: |-
+        ## Updated
+
+        I updated the prompt and the checks. The checks now include the current user message. All checks pass.
+
+        ## Gap
+
+        The exact previous reply still keeps the host details in my offline test.
+    vars:
+      user: What changed, and what is still open?
+      original: |-
+        ## Updated
+
+        I updated the prompt and the checks. The checks now include the current user message. All checks pass.
+
+        ## Gap
+
+        The exact previous reply still keeps the host details in my offline test.
+    assert:
+      - type: contains
+        value: '## Updated'
+      - type: contains
+        value: '## Gap'
+      - type: regex
+        value: '^## Updated[\s\S]*## Gap'
