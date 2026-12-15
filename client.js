@@ -2,8 +2,7 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-rewriter',
   factory(require) {
     const React = require('react')
-    const originals = new Set()
-    const showing = new Set()
+    const states = new Map()
     const patched = new WeakSet()
     const listeners = new Set()
     let version = 0
@@ -21,16 +20,10 @@ window.__ModuleLoader__.load({
 
     function findOriginal(context) {
       const stream = context.state?.final?.event?.data?.stream
-      if (!Array.isArray(stream)) return undefined
-      for (let index = stream.length - 1; index >= 0; index -= 1) {
-        const record = stream[index]
-        if (record?.type === 'chunk'
-          && record.chunk?.type === 'finish'
-          && typeof record.chunk.dshRewriterOriginal === 'string') {
-          return record.chunk.dshRewriterOriginal
-        }
-      }
-      return undefined
+      const record = stream?.findLast?.(record => record?.type === 'chunk'
+        && record.chunk?.type === 'finish'
+        && typeof record.chunk.dshRewriterOriginal === 'string')
+      return record?.chunk.dshRewriterOriginal
     }
 
     function patch(events) {
@@ -44,23 +37,20 @@ window.__ModuleLoader__.load({
         const messageId = node.data?.finalNode?.messageId
         const original = findOriginal(context)
         if (messageId === undefined || original === undefined) return node
-        if (!originals.has(messageId)) {
-          originals.add(messageId)
+        if (!states.has(messageId)) {
+          states.set(messageId, false)
           notify()
         }
-        if (!showing.has(messageId)) return node
-        const blocks = node.data.blocks.map(block => block.kind === 'text' ? { ...block, text: '' } : block)
-        const lastText = blocks.findLastIndex(block => block.kind === 'text')
-        if (lastText < 0) return node
-        blocks[lastText] = { ...blocks[lastText], text: original }
+        if (!states.get(messageId)) return node
+        const blocks = node.data.blocks.map(block => block.kind === 'text' ? { ...block, text: original } : block)
         return { ...node, data: { ...node.data, blocks } }
       }
     }
 
     function ToggleAction({ messageId }) {
       useVersion()
-      if (!originals.has(messageId)) return null
-      const original = showing.has(messageId)
+      if (!states.has(messageId)) return null
+      const original = states.get(messageId)
       const label = original ? 'Show rewritten response' : 'Show original response'
       return React.createElement('button', {
         type: 'button',
@@ -68,8 +58,7 @@ window.__ModuleLoader__.load({
         'aria-label': label,
         'aria-pressed': original,
         onClick: () => {
-          if (original) showing.delete(messageId)
-          else showing.add(messageId)
+          states.set(messageId, !original)
           notify()
           refresh()
         },
@@ -77,12 +66,10 @@ window.__ModuleLoader__.load({
           background: 'none',
           border: 0,
           padding: '0 4px',
-          color: 'var(--dsw-alias-text-secondary, currentColor)',
+          color: 'inherit',
           font: 'inherit',
           fontSize: '12px',
           height: '28px',
-          lineHeight: '28px',
-          whiteSpace: 'nowrap',
           cursor: 'pointer',
         },
       }, original ? 'Rewritten' : 'Original')
@@ -100,8 +87,6 @@ window.__ModuleLoader__.load({
             kind: 'dsh-rewriter-refresh',
             target: 'chat',
             match: () => null,
-            start: () => ({}),
-            update: context => context.state,
             buildViewNode: () => null,
           })
           dispose()
