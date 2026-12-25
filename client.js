@@ -2,11 +2,11 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-rewriter',
   factory(require) {
     const { createElement: h, useState } = require('react')
-    const { Button } = require('@deepseek-ai/dsh-client-ui-primitives/client')
+    const { Button, Tooltip, IconQuoteOutlineRegular, IconSparkleRegular } = require('@deepseek-ai/dsh-client-ui-primitives/client')
     const locale = 'dsh-rewriter'
     const actions = 'conversation.chat.assistant-actions'
     const en = {
-      original: 'Original', rewritten: 'Rewritten', prompt: 'Rewrite prompt',
+      version: 'Reply version', original: 'Original', rewritten: 'Rewritten', prompt: 'Rewrite prompt',
       loading: 'Loading prompt...', unavailable: 'Prompt settings are unavailable.',
       save: 'Save', saving: 'Saving...', saved: 'Saved', error: 'Could not save the prompt.',
     }
@@ -39,14 +39,24 @@ window.__ModuleLoader__.load({
         const reply = useChat(chat => chat.legacy.nodes.findLast(node => node.messageId === messageId))
         const finish = sources.get(reply)
         if (!finish) return null
-        const showing = originals.has(finish)
-        function toggle() {
-          if (showing) originals.delete(finish)
-          else originals.add(finish)
-          uiConversation.binding(sessionId).rebuild()
+        function renderVersion(name, Icon) {
+          const selected = originals.has(finish) === (name === 'original')
+          function selectVersion() {
+            if (selected) return
+            if (name === 'original') originals.add(finish)
+            else originals.delete(finish)
+            uiConversation.binding(sessionId).rebuild()
+          }
+          return h(Tooltip, { label: t(name), side: 'bottom', openOnClick: true },
+            h(Button, {
+              size: 'sm', variant: selected ? 'primary' : 'toolbar',
+              'aria-label': t(name), 'aria-pressed': selected, onClick: selectVersion,
+              style: { width: 28, padding: 0 },
+            }, h(Icon, { size: 16 })))
         }
-        return h(Button, { variant: 'toolbar', size: 'sm', onClick: toggle },
-          t(showing ? 'rewritten' : 'original'))
+        return h('div', { role: 'group', 'aria-label': t('version'), style: { display: 'flex' } },
+          renderVersion('original', IconQuoteOutlineRegular),
+          renderVersion('rewritten', IconSparkleRegular))
       }
 
       const remove = slots.register({ name: actions, id: 'rewriter-toggle', order: 15, locale }, Toggle)
