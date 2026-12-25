@@ -2,12 +2,13 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-rewriter',
   factory(require) {
     const { createElement: h, useState } = require('react')
+    const { Button, Tooltip, IconQuoteOutlineRegular, IconSparkleRegular } = require('@deepseek-ai/dsh-client-ui-primitives/client')
     const locale = 'dsh-rewriter'
     const actions = 'conversation.chat.assistant-actions'
     const en = {
-      original: 'Show original', rewritten: 'Show rewritten', prompt: 'Rewrite prompt',
+      version: 'Reply version', original: 'Original', rewritten: 'Rewritten', prompt: 'Rewrite prompt',
       loading: 'Loading prompt...', unavailable: 'Prompt settings are unavailable.',
-      save: 'Save prompt', saving: 'Saving...', saved: 'Saved.', error: 'Could not save the prompt.',
+      save: 'Save', saving: 'Saving...', saved: 'Saved', error: 'Could not save the prompt.',
     }
 
     function registerToggle({ slots, uiConversation }) {
@@ -35,20 +36,27 @@ window.__ModuleLoader__.load({
       }
 
       function Toggle({ messageId, sessionId, useChat, t }) {
-        const replies = useChat(chat => chat.legacy.nodes)
-        const finish = sources.get(replies.findLast(node => node.messageId === messageId))
+        const reply = useChat(chat => chat.legacy.nodes.findLast(node => node.messageId === messageId))
+        const finish = sources.get(reply)
         if (!finish) return null
-        const showing = originals.has(finish)
-        function toggle() {
-          if (showing) originals.delete(finish)
-          else originals.add(finish)
-          uiConversation.binding(sessionId).rebuild()
+        function renderVersion(name, Icon) {
+          const selected = originals.has(finish) === (name === 'original')
+          function selectVersion() {
+            if (selected) return
+            if (name === 'original') originals.add(finish)
+            else originals.delete(finish)
+            uiConversation.binding(sessionId).rebuild()
+          }
+          return h(Tooltip, { label: t(name), side: 'bottom', openOnClick: true },
+            h(Button, {
+              size: 'sm', variant: selected ? 'primary' : 'toolbar',
+              'aria-label': t(name), 'aria-pressed': selected, onClick: selectVersion,
+              style: { width: 28, padding: 0 },
+            }, h(Icon, { size: 16 })))
         }
-        const icon = showing ? 'dsw-icon-eye-outline-regular' : 'dsw-icon-eye-off-outline-regular'
-        return h('button', {
-          type: 'button', className: 'rewriter-toggle', onClick: toggle, 'aria-pressed': showing,
-          'data-original': showing, 'aria-label': t('original'), 'data-hint': t(showing ? 'rewritten' : 'original'),
-        }, h('svg', { 'data-icon': icon, 'aria-hidden': true }, h('use', { href: `#${icon}` })))
+        return h('div', { role: 'group', 'aria-label': t('version'), style: { display: 'flex' } },
+          renderVersion('original', IconQuoteOutlineRegular),
+          renderVersion('rewritten', IconSparkleRegular))
       }
 
       const remove = slots.register({ name: actions, id: 'rewriter-toggle', order: 15, locale }, Toggle)
@@ -76,48 +84,23 @@ window.__ModuleLoader__.load({
         if (saved) setDraft(null)
         setStatus(saved ? 'saved' : 'error')
       }
-      return h('div', { className: 'rewriter-settings' },
-        h('label', null, t('prompt'), h('textarea', {
-          rows: 16, value, readOnly,
+      return h('div', null, t('prompt'),
+        h('textarea', {
+          rows: 14, value, readOnly, 'aria-label': t('prompt'),
+          style: { display: 'block', width: '100%', boxSizing: 'border-box', marginBlock: 8,
+            resize: 'vertical', color: 'inherit', background: 'transparent', font: 'inherit', lineHeight: 1.5 },
           onChange(event) { setDraft(event.target.value); setStatus(null) },
-        })),
-        h('button', {
-          type: 'button', disabled: readOnly || !value.trim() || value === state.value.prompt, onClick: save,
-        }, t(status === 'saving' ? 'saving' : 'save')),
-        status && status !== 'saving' && h('span', { role: status === 'error' ? 'alert' : 'status' }, t(status)))
-    }
-
-    function installStyles() {
-      const style = document.createElement('style')
-      style.textContent = `
-        .rewriter-toggle { position: relative; display: inline-flex; justify-content: center; padding: 6px;
-          width: calc(28px + var(--dsh-content-font-delta, 0px)); height: 100%; box-sizing: border-box;
-          border: 0; border-radius: var(--dsw-radius-sm); cursor: pointer;
-          background: transparent; color: var(--dsw-alias-label-tertiary) }
-        .rewriter-toggle svg { width: 100%; height: 100% }
-        @media (hover: hover) { .rewriter-toggle:hover { background: var(--dsw-alias-interactive-bg-hover);
-          color: var(--dsw-alias-label-secondary) } }
-        .rewriter-toggle[data-original=true] { color: var(--dsw-alias-state-business-primary) }
-        .rewriter-toggle:is(:focus-visible, :hover)::after { content: attr(data-hint); position: absolute;
-          top: calc(100% + 4px); z-index: 100; width: max-content; pointer-events: none; padding: 3px 7px;
-          border-radius: var(--dsw-radius-sm); font-size: 13px; line-height: 20px; background: var(--dsw-alias-tooltip-bg);
-          color: var(--dsw-alias-tooltip-label) }
-        .rewriter-settings { font-size: 13px }
-        .rewriter-settings textarea { display: block; width: 100%; resize: vertical; box-sizing: border-box;
-          margin: 10px 0; padding: 8px; border: 1px solid var(--dsw-alias-border-l2); background: transparent;
-          color: inherit; font: inherit; line-height: 1.5; border-radius: var(--dsw-radius-md) }
-        .rewriter-settings button { margin-right: 10px; padding: 8px 12px; border: 0; border-radius: var(--dsw-radius-md);
-          background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); cursor: pointer }
-        .rewriter-settings button:disabled { opacity: .5; cursor: default }
-        .rewriter-settings [role=alert] { color: var(--dsw-alias-state-error-primary) }`
-      document.head.append(style)
-      return () => style.remove()
+        }),
+        h(Button, {
+          variant: 'primary', size: 'sm', onClick: save,
+          disabled: readOnly || !value.trim() || value === state.value.prompt,
+        }, t(status === 'saving' || status === 'saved' ? status : 'save')),
+        status === 'error' && h('span', { role: 'alert' }, t('error')))
     }
 
     return {
       inject: ['slots', 'uiConversation', 'locale'],
       apply(ctx) {
-        ctx.effect(installStyles)
         ctx.effect(() => ctx.locale.register(locale, { en }))
         ctx.slots.inject(actions, () => registerToggle(ctx))
         ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
