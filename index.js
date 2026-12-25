@@ -50,6 +50,7 @@ async function* rewrite(stream, llm, options, prompt) {
       provider, model, signal, system: prompt.get(), messages: [request], temperature: 0,
     })
     for await (const chunk of response) result.push(chunk)
+    if (result.finish.kind === 'error') console.warn('dsh-rewriter:', result.finish.error?.code ?? 'rewrite failed')
     if (result.finish.kind === 'stop') text = extractTextContent(result.blocks()).trim()
   } catch (error) {
     console.error('dsh-rewriter: rewrite failed', error)

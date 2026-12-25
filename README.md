@@ -10,7 +10,7 @@ DSH rewrites final answers with the current model. The rewriter receives the lat
 
 ## Use
 
-- Select the eye icon below an answer to switch between **Original** and **Rewritten**. The open eye marks the original.
+- Select **Original** below a rewritten answer. Select **Rewritten** to switch back.
 - **Copy** uses the visible version. The TUI shows only the rewrite.
 - Edit the prompt in **Plugins > Response rewriter > Configure**.
 
